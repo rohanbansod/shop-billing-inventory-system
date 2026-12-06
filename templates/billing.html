@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Billing{% endblock %}
+{% block content %}
+<h1>New Bill</h1>
+<div class="panel">
+  <form method="post">
+    <div class="form-row"><label>Customer Name (optional)</label>
+      <input name="customer_name" placeholder="Walk-in Customer"></div>
+
+    <table id="bill-table">
+      <tr><th>Product</th><th>Price</th><th>GST %</th><th>Qty</th><th>Amount</th><th></th></tr>
+    </table>
+    <p><button type="button" class="btn grey" onclick="addRow()">+ Add Item</button></p>
+
+    <h3>Grand Total: Rs. <span id="grand-total">0.00</span></h3>
+    <button class="btn" type="submit">Generate Bill</button>
+  </form>
+</div>
+
+<script>
+  // The list of products sent from Python (name, price, gst, stock)
+  var products = [
+    {% for p in products %}
+    {id: {{ p['id'] }}, name: "{{ p['name'] }}", price: {{ p['price'] }}, gst: {{ p['gst_percent'] }}, stock: {{ p['stock'] }}},
+    {% endfor %}
+  ];
+
+  // Add one new row to the bill table
+  function addRow() {
+    var table = document.getElementById("bill-table");
+    var row = table.insertRow(-1);
+    var options = '<option value="">-- choose --</option>';
+    for (var i = 0; i < products.length; i++) {
+      options += '<option value="' + products[i].id + '">' + products[i].name +
+                 ' (stock ' + products[i].stock + ')</option>';
+    }
+    row.innerHTML =
+      '<td><select name="product_id" onchange="updateTotals()">' + options + '</select></td>' +
+      '<td class="price">-</td><td class="gst">-</td>' +
+      '<td><input name="quantity" type="number" min="1" value="1" style="width:70px" oninput="updateTotals()"></td>' +
+      '<td class="amount">0.00</td>' +
+      '<td><button type="button" class="btn small red" onclick="removeRow(this)">X</button></td>';
+  }
+
+  function removeRow(button) {
+    var row = button.parentNode.parentNode;
+    row.parentNode.removeChild(row);
+    updateTotals();
+  }
+
+  // Recalculate every row and the grand total (the server checks everything again on save)
+  function updateTotals() {
+    var table = document.getElementById("bill-table");
+    var grand = 0;
+    for (var r = 1; r < table.rows.length; r++) {
+      var row = table.rows[r];
+      var id = row.querySelector("select").value;
+      var qty = parseInt(row.querySelector("input").value) || 0;
+      var product = null;
+      for (var i = 0; i < products.length; i++) {
+        if (String(products[i].id) === id) { product = products[i]; }
+      }
+      if (product) {
+        var amount = product.price * qty * (1 + product.gst / 100);
+        row.querySelector(".price").innerText = product.price.toFixed(2);
+        row.querySelector(".gst").innerText = product.gst + "%";
+        row.querySelector(".amount").innerText = amount.toFixed(2);
+        grand += amount;
+      }
+    }
+    document.getElementById("grand-total").innerText = grand.toFixed(2);
+  }
+
+  addRow();   // start with one empty row
+</script>
+{% endblock %}
