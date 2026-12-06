@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Invoice{% endblock %}
+{% block content %}
+<div class="invoice">
+  <h1>RetailEdge - Tax Invoice</h1>
+  <p><b>Bill No:</b> #{{ bill['id'] }} &nbsp;&nbsp; <b>Date:</b> {{ bill['bill_date'] }}<br>
+     <b>Customer:</b> {{ bill['customer_name'] }}<br>
+     <b>Billed by:</b> {{ bill['created_by'] }}</p>
+  <table>
+    <tr><th>Item</th><th class="right">Qty</th><th class="right">Price</th>
+        <th class="right">GST %</th><th class="right">Amount</th></tr>
+    {% for i in items %}
+    <tr><td>{{ i['product_name'] }}</td><td class="right">{{ i['quantity'] }}</td>
+        <td class="right">{{ "%.2f"|format(i['price']) }}</td>
+        <td class="right">{{ i['gst_percent'] }}%</td>
+        <td class="right">{{ "%.2f"|format(i['amount']) }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="right">Subtotal: Rs. {{ "%.2f"|format(bill['subtotal']) }}<br>
+     GST: Rs. {{ "%.2f"|format(bill['gst_total']) }}<br>
+     <b style="font-size:18px">Total: Rs. {{ "%.2f"|format(bill['total']) }}</b></p>
+  <p class="no-print">
+    <button class="btn" onclick="window.print()">Print / Save as PDF</button>
+    <a class="btn grey" href="{{ url_for('billing') }}">New Bill</a>
+  </p>
+</div>
+{% endblock %}
