@@ -1,23 +1,29 @@
-# RetailEdge - Shop Billing and Inventory System
+# RetailEdge: Shop Billing and Inventory System
 
-A web app for a shop to manage products, make GST bills, track stock and see sales reports.
-MCA Semester 1 mini project by Rohan Bansod, guide: Prof. Ashwajeet Samudre.
+A web application that helps a shop manage its products, create GST bills, track stock and view sales reports.
 
-## Modules
-1. **Login / Users** - Shop Owner and Biller roles
-2. **Products** - add, edit, delete, search products with price and GST %
-3. **Billing** - make a bill with many items, GST is added, stock goes down automatically, printable invoice
-4. **Stock** - see stock levels, add new stock, low-stock alerts, stock history
-5. **Sales Reports** - total sales, daily sales, top products, all bills, date filter (Owner only)
+> MCA Semester 1 mini project | Student: Rohan Bansod | Guide: Prof. Ashwajeet Samudre
 
-## Tech stack
-Python 3, Flask (web framework), SQLite (database), HTML + CSS + a little JavaScript.
-All free.
+## Features
+- **Secure login** with two roles: Shop Owner and Biller
+- **Product management**: add, edit, delete and search products with price and GST %
+- **Billing**: multi-item bills, automatic GST calculation, printable invoice (save as PDF)
+- **Stock control**: live stock levels, add stock, low-stock alerts and stock history
+- **Sales reports**: total sales, daily sales, top-selling products, date filter (Owner only)
+- **Dashboard**: today's sales, bills count, low-stock items, recent bills
+
+## Tech Stack
+| Part | Technology |
+|------|------------|
+| Language | Python 3 |
+| Web framework | Flask |
+| Database | SQLite |
+| Front end | HTML, CSS, a little JavaScript |
+
+All tools are free and open source.
 
 ## Screenshots
-![Dashboard](docs/screenshots/dashboard.png)
-![Billing](docs/screenshots/billing.png)
-![Reports](docs/screenshots/reports.png)
+_Screenshots will be added after the demo run: Login, Dashboard, Products, Billing, Stock, Sales Reports._
 
 ## How to run on Windows (for beginners)
 
@@ -68,7 +74,7 @@ On the first run the app creates the database file `retailedge.db` with 10 sampl
 | `database.py` | Creates the tables and sample data, opens the database |
 | `templates/` | The HTML pages |
 | `static/style.css` | Colours and layout |
-| `docs/VIVA_GUIDE.md` | Simple explanation of the code for the viva |
+| `docs/VIVA_GUIDE.md` | Simple explanation of the code structure |
 
 ## Future work (planned for later semesters)
 Customer dues, sales prediction with AI, multi-branch support, mobile-friendly design.
