@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<div class="cards">
+  <div class="card"><div class="label">Today's Sales</div><div class="value">Rs. {{ "%.2f"|format(today_sales) }}</div></div>
+  <div class="card"><div class="label">Bills Today</div><div class="value">{{ today_bills }}</div></div>
+  <div class="card"><div class="label">Total Products</div><div class="value">{{ total_products }}</div></div>
+  <div class="card"><div class="label">Low Stock Items</div><div class="value low">{{ low_stock|length }}</div></div>
+</div>
+
+<div class="panel">
+  <h3>Low Stock Alerts</h3>
+  {% if low_stock %}
+  <table>
+    <tr><th>Product</th><th>In Stock</th><th>Reorder Level</th></tr>
+    {% for p in low_stock %}
+    <tr><td>{{ p['name'] }}</td><td class="low">{{ p['stock'] }}</td><td>{{ p['reorder_level'] }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="ok">All products have enough stock.</p>{% endif %}
+</div>
+
+<div class="panel">
+  <h3>Recent Bills</h3>
+  {% if recent_bills %}
+  <table>
+    <tr><th>Bill No</th><th>Date</th><th>Customer</th><th>Total</th></tr>
+    {% for b in recent_bills %}
+    <tr>
+      <td><a href="{{ url_for('invoice', bill_id=b['id']) }}">#{{ b['id'] }}</a></td>
+      <td>{{ b['bill_date'] }}</td><td>{{ b['customer_name'] }}</td>
+      <td>Rs. {{ "%.2f"|format(b['total']) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>No bills yet. Go to Billing to make the first one.</p>{% endif %}
+</div>
+{% endblock %}
