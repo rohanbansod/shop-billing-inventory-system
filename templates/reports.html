@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Sales Reports{% endblock %}
+{% block content %}
+<h1>Sales Reports</h1>
+<div class="panel">
+  <form method="get">
+    From <input type="date" name="start" value="{{ start }}">
+    To <input type="date" name="end" value="{{ end }}">
+    <button class="btn" type="submit">Show</button>
+    <a class="btn grey" href="{{ url_for('reports') }}">Clear</a>
+  </form>
+</div>
+
+<div class="cards">
+  <div class="card"><div class="label">Total Sales</div><div class="value">Rs. {{ "%.2f"|format(summary['sales']) }}</div></div>
+  <div class="card"><div class="label">Number of Bills</div><div class="value">{{ summary['bills'] }}</div></div>
+  <div class="card"><div class="label">GST Collected</div><div class="value">Rs. {{ "%.2f"|format(summary['gst']) }}</div></div>
+</div>
+
+<div class="panel">
+  <h3>Daily Sales</h3>
+  <table>
+    <tr><th>Date</th><th>Bills</th><th>Sales</th><th style="width:40%"></th></tr>
+    {% for d in daily %}
+    <tr><td>{{ d['day'] }}</td><td>{{ d['bills'] }}</td><td>Rs. {{ "%.2f"|format(d['sales']) }}</td>
+        <td><div class="bar" style="width: {{ (d['sales'] / max_sales * 100)|round|int }}%"></div></td></tr>
+    {% else %}<tr><td colspan="4">No sales in this period.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h3>Top Selling Products</h3>
+  <table>
+    <tr><th>Product</th><th>Qty Sold</th><th>Amount</th></tr>
+    {% for t in top_products %}
+    <tr><td>{{ t['product_name'] }}</td><td>{{ t['qty'] }}</td><td>Rs. {{ "%.2f"|format(t['amount']) }}</td></tr>
+    {% else %}<tr><td colspan="3">No data.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h3>All Bills (latest 50)</h3>
+  <table>
+    <tr><th>Bill No</th><th>Date</th><th>Customer</th><th>Billed By</th><th>Total</th></tr>
+    {% for b in all_bills %}
+    <tr><td><a href="{{ url_for('invoice', bill_id=b['id']) }}">#{{ b['id'] }}</a></td>
+        <td>{{ b['bill_date'] }}</td><td>{{ b['customer_name'] }}</td><td>{{ b['created_by'] }}</td>
+        <td>Rs. {{ "%.2f"|format(b['total']) }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}
