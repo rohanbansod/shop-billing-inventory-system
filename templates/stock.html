@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Stock{% endblock %}
+{% block content %}
+<h1>Stock</h1>
+
+{% if session['role'] == 'owner' %}
+<div class="panel">
+  <h3>Add Stock</h3>
+  <form method="post">
+    <select name="product_id" required>
+      {% for p in products %}<option value="{{ p['id'] }}">{{ p['name'] }}</option>{% endfor %}
+    </select>
+    <input name="quantity" type="number" min="1" placeholder="Quantity" required>
+    <button class="btn" type="submit">Add</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="panel">
+  <h3>Current Stock</h3>
+  <table>
+    <tr><th>Product</th><th>In Stock</th><th>Reorder Level</th><th>Status</th></tr>
+    {% for p in products %}
+    <tr><td>{{ p['name'] }}</td><td>{{ p['stock'] }}</td><td>{{ p['reorder_level'] }}</td>
+        <td>{% if p['stock'] <= p['reorder_level'] %}<span class="low">Low - reorder</span>
+            {% else %}<span class="ok">OK</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h3>Recent Stock Changes</h3>
+  <table>
+    <tr><th>Date</th><th>Product</th><th>Change</th><th>Reason</th></tr>
+    {% for h in history %}
+    <tr><td>{{ h['log_date'] }}</td><td>{{ h['name'] }}</td>
+        <td>{{ '+' if h['change'] > 0 }}{{ h['change'] }}</td><td>{{ h['reason'] }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}
