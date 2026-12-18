@@ -26,22 +26,40 @@ static/         -> style.css
 **Flow of one request:** Browser opens a URL -> Flask finds the `@app.route` function -> function
 reads/writes the database -> returns an HTML page with `render_template`.
 
-## 4. Database tables (5)
+## 4. Database tables (6)
 | Table | Purpose | Important columns |
 |-------|---------|-------------------|
-| users | who can log in | username, password_hash, role |
-| products | items for sale | name, price, gst_percent, stock, reorder_level |
-| bills | one row per sale | bill_date, customer_name, subtotal, gst_total, total |
+| shops | one row per shop | name, created_at |
+| users | who can log in | shop_id, username, password_hash, role |
+| products | items for sale | shop_id, name, price, gst_percent, stock, reorder_level |
+| bills | one row per sale | shop_id, bill_date, customer_name, subtotal, gst_total, total |
 | bill_items | the lines inside a bill | bill_id, product_id, quantity, price, amount |
 | stock_log | history of stock changes | product_id, change, reason |
 
-Relationship: one bill has many bill_items (one-to-many). One product can be in many bill_items.
-`bill_items.bill_id` and `bill_items.product_id` are foreign keys.
+Relationship: one shop has many users, products and bills. One bill has many bill_items
+(one-to-many). One product can be in many bill_items. `bill_items.bill_id` and
+`bill_items.product_id` are foreign keys.
 
 ## 5. Module by module (what to say)
+**Registration** - `register()` in app.py. Creates two rows in one step: a new shop in `shops`, and
+the owner in `users` with that shop's `shop_id`. The password is turned into a hash by
+`generate_password_hash` before saving, so the real password is never stored. It checks for a
+duplicate username, a short password, a missing shop name and two passwords that do not match,
+and shows a message under the right field.
+
 **Login** - `login()` in app.py. Takes username and password, reads the user from the database,
 compares the password using `check_password_hash`. Passwords are stored scrambled (hashed), never as plain text.
-On success the user is saved in `session` (Flask's way of remembering who is logged in).
+On success the user is saved in `session` (Flask's way of remembering who is logged in),
+together with their `shop_id` and role.
+
+**Separate shop data (very important)** - `shop_id()` returns `session["shop_id"]`, and every
+SELECT, INSERT, UPDATE and DELETE uses it, for example
+`SELECT * FROM products WHERE shop_id = ?`. So even if someone types another shop's product id into
+a URL or a form, the query finds nothing and the page refuses. Two shops on the same database
+cannot see or change each other's products, bills, stock or reports.
+
+**Staff** - `staff()` and `add_staff()`. The owner creates a biller account inside their own shop
+(the new user gets the owner's `shop_id`), and can remove a biller. A biller cannot open this page.
 
 **Roles** - two decorators: `login_required` (must be logged in) and `owner_required` (must be the owner).
 A decorator is a line like `@owner_required` above a function that checks something before the function runs.
@@ -72,10 +90,21 @@ daily sales and top products. The date filter adds a `WHERE` condition.
 - **How is GST calculated?** `price x qty x gst% / 100` per item, then added to the subtotal.
 - **How do you stop selling more than stock?** `billing()` compares qty with `product["stock"]` and shows an error.
 - **Difference between Owner and Biller?** Owner: everything. Biller: only billing and viewing.
+- **How can a new shop use this software?** They register: that creates a new shop and its owner.
+  Every table row carries a `shop_id`, and every query filters by the `shop_id` in the session, so
+  each shop works in its own space.
+- **How do you stop one shop seeing another shop's data?** Two ways: the login puts `shop_id` in
+  the session, and each query adds `WHERE shop_id = ?`. Requests with someone else's id simply
+  match no rows.
+- **Why is a password hash better than a password?** A hash cannot be turned back into the
+  password, so even a stolen database file does not leak anyone's password.
 - **What can be added later?** Customer dues, AI sales prediction, multi-branch, mobile-friendly app, MySQL.
-- **What are the limits now?** One shop, SQLite file database, no online hosting yet.
+- **What are the limits now?** SQLite file database, one computer at a time, no online hosting yet.
+  Many shops can use the same copy, but they are separated by login, not by a server.
 
 ## 7. Demo order (5 minutes)
+0. Optional: open Register, create a shop called "Demo Shop 2", sign in as it and show that it is
+   empty and cannot see the first shop's products. Then log back in as owner.
 1. Login as owner. Show the dashboard (low stock alerts).
 2. Products: search, add a product.
 3. Billing: make a bill with 2 items, show the invoice.
