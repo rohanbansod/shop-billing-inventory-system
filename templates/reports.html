@@ -1,54 +1,144 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Sales Reports{% endblock %}
+{% block eyebrow %}Owner only{% endblock %}
+{% block heading %}Sales reports{% endblock %}
+{% block actions %}
+  <button class="btn btn-ghost" onclick="window.print()">{{ icon('print') }}<span>Print</span></button>
+{% endblock %}
+
 {% block content %}
-<h1>Sales Reports</h1>
-<div class="panel">
-  <form method="get">
-    From <input type="date" name="start" value="{{ start }}">
-    To <input type="date" name="end" value="{{ end }}">
-    <button class="btn" type="submit">Show</button>
-    <a class="btn grey" href="{{ url_for('reports') }}">Clear</a>
+<div class="card no-print" style="margin-bottom:16px">
+  <form method="get" class="card-pad split">
+    <div class="searchbar" style="flex:1">
+      <div>
+        <label for="start">From</label>
+        <input id="start" type="date" name="start" value="{{ start }}">
+      </div>
+      <div>
+        <label for="end">To</label>
+        <input id="end" type="date" name="end" value="{{ end }}">
+      </div>
+      <div style="align-self:end">
+        <button class="btn" type="submit">Show</button>
+        <a class="btn btn-ghost" href="{{ url_for('reports') }}">Clear</a>
+      </div>
+    </div>
+    <span class="muted small">
+      {% if start or end %}Showing {{ start or 'the beginning' }} to {{ end or 'today' }}
+      {% else %}Showing all sales so far{% endif %}
+    </span>
   </form>
 </div>
 
-<div class="cards">
-  <div class="card"><div class="label">Total Sales</div><div class="value">Rs. {{ "%.2f"|format(summary['sales']) }}</div></div>
-  <div class="card"><div class="label">Number of Bills</div><div class="value">{{ summary['bills'] }}</div></div>
-  <div class="card"><div class="label">GST Collected</div><div class="value">Rs. {{ "%.2f"|format(summary['gst']) }}</div></div>
+<div class="grid grid-3">
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">Total sales</span>
+      <span class="stat-icon">{{ icon('wallet') }}</span>
+    </div>
+    <div class="stat-value num">Rs. {{ summary['sales']|money }}</div>
+    <div class="stat-foot">GST included</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">Bills</span>
+      <span class="stat-icon ok">{{ icon('receipt') }}</span>
+    </div>
+    <div class="stat-value num">{{ summary['bills'] }}</div>
+    <div class="stat-foot">Average Rs. {{ avg_bill|money }} per bill</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">GST collected</span>
+      <span class="stat-icon warn">{{ icon('chart') }}</span>
+    </div>
+    <div class="stat-value num">Rs. {{ summary['gst']|money }}</div>
+    <div class="stat-foot">To be paid to the government</div>
+  </div>
 </div>
 
-<div class="panel">
-  <h3>Daily Sales</h3>
-  <table>
-    <tr><th>Date</th><th>Bills</th><th>Sales</th><th style="width:40%"></th></tr>
-    {% for d in daily %}
-    <tr><td>{{ d['day'] }}</td><td>{{ d['bills'] }}</td><td>Rs. {{ "%.2f"|format(d['sales']) }}</td>
-        <td><div class="bar" style="width: {{ (d['sales'] / max_sales * 100)|round|int }}%"></div></td></tr>
-    {% else %}<tr><td colspan="4">No sales in this period.</td></tr>
-    {% endfor %}
-  </table>
-</div>
+<div class="stack" style="margin-top:16px">
+  <div class="card">
+    <div class="card-pad" style="border-bottom:1px solid var(--line)">
+      <h2 style="font-size:16px">Daily sales</h2>
+      <p class="muted small">The last 14 days in this period, newest first.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th class="right">Bills</th><th class="right">Sales</th><th style="width:38%">Share</th></tr></thead>
+        <tbody>
+        {% for d in daily %}
+          <tr>
+            <td class="num cell-strong">{{ d['day'] }}</td>
+            <td class="right num">{{ d['bills'] }}</td>
+            <td class="right num cell-strong">Rs. {{ d['sales']|money }}</td>
+            <td>
+              <div class="meter"><span style="width: {{ (d['sales'] / max_sales * 100)|round|int }}%"></span></div>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4">
+            <div class="empty" style="padding:22px">
+              <div class="empty-icon">{{ icon('chart') }}</div>
+              <strong>No sales in this period</strong>
+              <p>Change the dates, or make a bill to see numbers here.</p>
+            </div>
+          </td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 
-<div class="panel">
-  <h3>Top Selling Products</h3>
-  <table>
-    <tr><th>Product</th><th>Qty Sold</th><th>Amount</th></tr>
-    {% for t in top_products %}
-    <tr><td>{{ t['product_name'] }}</td><td>{{ t['qty'] }}</td><td>Rs. {{ "%.2f"|format(t['amount']) }}</td></tr>
-    {% else %}<tr><td colspan="3">No data.</td></tr>
-    {% endfor %}
-  </table>
-</div>
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="card-pad" style="border-bottom:1px solid var(--line)">
+        <h2 style="font-size:16px">Top selling products</h2>
+        <p class="muted small">By quantity sold.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Product</th><th class="right">Qty</th><th class="right">Amount</th></tr></thead>
+          <tbody>
+          {% for t in top_products %}
+            <tr>
+              <td class="cell-strong">{{ t['product_name'] }}</td>
+              <td class="right num">{{ t['qty'] }}</td>
+              <td class="right num">Rs. {{ t['amount']|money }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3"><div class="empty" style="padding:22px"><strong>No data yet</strong><p>Nothing has been sold in this period.</p></div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
 
-<div class="panel">
-  <h3>All Bills (latest 50)</h3>
-  <table>
-    <tr><th>Bill No</th><th>Date</th><th>Customer</th><th>Billed By</th><th>Total</th></tr>
-    {% for b in all_bills %}
-    <tr><td><a href="{{ url_for('invoice', bill_id=b['id']) }}">#{{ b['id'] }}</a></td>
-        <td>{{ b['bill_date'] }}</td><td>{{ b['customer_name'] }}</td><td>{{ b['created_by'] }}</td>
-        <td>Rs. {{ "%.2f"|format(b['total']) }}</td></tr>
-    {% endfor %}
-  </table>
+    <div class="card">
+      <div class="card-pad" style="border-bottom:1px solid var(--line)">
+        <h2 style="font-size:16px">Latest bills</h2>
+        <p class="muted small">The 50 most recent bills in this period.</p>
+      </div>
+      <div class="table-wrap" style="max-height:420px;overflow-y:auto">
+        <table>
+          <thead><tr><th>Bill</th><th>Customer</th><th>By</th><th class="right">Total</th></tr></thead>
+          <tbody>
+          {% for b in all_bills %}
+            <tr>
+              <td><a class="cell-strong" href="{{ url_for('invoice', bill_id=b['id']) }}">#{{ b['id'] }}</a>
+                <span class="cell-sub">{{ b['bill_date'][:16] }}</span></td>
+              <td>{{ b['customer_name'] }}</td>
+              <td class="muted">{{ b['created_by'] }}</td>
+              <td class="right num cell-strong">Rs. {{ b['total']|money }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4"><div class="empty" style="padding:22px"><strong>No bills yet</strong><p>Bills will be listed here.</p></div></td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}

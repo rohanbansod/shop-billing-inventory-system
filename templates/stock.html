@@ -1,41 +1,160 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Stock{% endblock %}
-{% block content %}
-<h1>Stock</h1>
+{% block eyebrow %}Inventory{% endblock %}
+{% block heading %}Stock{% endblock %}
+{% block actions %}
+  {% if session['role'] == 'owner' %}
+  <a class="btn btn-ghost" href="{{ url_for('add_product') }}">{{ icon('plus') }}<span>New product</span></a>
+  {% endif %}
+{% endblock %}
 
-{% if session['role'] == 'owner' %}
-<div class="panel">
-  <h3>Add Stock</h3>
-  <form method="post">
-    <select name="product_id" required>
-      {% for p in products %}<option value="{{ p['id'] }}">{{ p['name'] }}</option>{% endfor %}
-    </select>
-    <input name="quantity" type="number" min="1" placeholder="Quantity" required>
-    <button class="btn" type="submit">Add</button>
-  </form>
+{% block content %}
+<div class="grid grid-3">
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">Units in stock</span>
+      <span class="stat-icon ok">{{ icon('layers') }}</span>
+    </div>
+    <div class="stat-value num">{{ total_units }}</div>
+    <div class="stat-foot">Across {{ products|length }} products</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">Low stock</span>
+      <span class="stat-icon warn">{{ icon('alert') }}</span>
+    </div>
+    <div class="stat-value num">{{ low_count }}</div>
+    <div class="stat-foot">At or below reorder level</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">Out of stock</span>
+      <span class="stat-icon danger">{{ icon('box') }}</span>
+    </div>
+    <div class="stat-value num">{{ out_count }}</div>
+    <div class="stat-foot">Cannot be billed right now</div>
+  </div>
+</div>
+
+{% if low_count %}
+<div class="alert-strip" style="margin-top:16px">
+  {{ icon('alert') }}
+  <span><b>{{ low_count }}</b> {{ 'product needs' if low_count == 1 else 'products need' }} restocking before the next busy day.</span>
 </div>
 {% endif %}
 
-<div class="panel">
-  <h3>Current Stock</h3>
-  <table>
-    <tr><th>Product</th><th>In Stock</th><th>Reorder Level</th><th>Status</th></tr>
-    {% for p in products %}
-    <tr><td>{{ p['name'] }}</td><td>{{ p['stock'] }}</td><td>{{ p['reorder_level'] }}</td>
-        <td>{% if p['stock'] <= p['reorder_level'] %}<span class="low">Low - reorder</span>
-            {% else %}<span class="ok">OK</span>{% endif %}</td></tr>
-    {% endfor %}
-  </table>
-</div>
+<div class="stack" style="margin-top:16px">
+  {% if session['role'] == 'owner' %}
+  <div class="card">
+    <div class="card-pad" style="border-bottom:1px solid var(--line)">
+      <h2 style="font-size:16px">Add stock</h2>
+      <p class="muted small">Received a delivery? Add the quantity here and the history updates.</p>
+    </div>
+    <form method="post" class="card-pad">
+      <div class="form-grid" style="align-items:end">
+        <div class="field">
+          <label for="product_id">Product</label>
+          <select id="product_id" name="product_id" required>
+            {% for p in products %}
+            <option value="{{ p['id'] }}">{{ p['name'] }} ({{ p['stock'] }} in stock)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="quantity">Quantity to add</label>
+          <input id="quantity" name="quantity" type="number" min="1" step="1" placeholder="e.g. 24" required>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="btn" type="submit">{{ icon('plus') }} Add to stock</button>
+      </div>
+    </form>
+  </div>
+  {% endif %}
 
-<div class="panel">
-  <h3>Recent Stock Changes</h3>
-  <table>
-    <tr><th>Date</th><th>Product</th><th>Change</th><th>Reason</th></tr>
-    {% for h in history %}
-    <tr><td>{{ h['log_date'] }}</td><td>{{ h['name'] }}</td>
-        <td>{{ '+' if h['change'] > 0 }}{{ h['change'] }}</td><td>{{ h['reason'] }}</td></tr>
-    {% endfor %}
-  </table>
+  <div class="card">
+    <div class="card-pad" style="border-bottom:1px solid var(--line)">
+      <h2 style="font-size:16px">Current stock</h2>
+      <p class="muted small">Everything in the shop right now, lowest stock first.</p>
+    </div>
+    {% if products %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Product</th><th>Status</th><th style="width:26%">Level</th>
+              <th class="right">In stock</th><th class="right">Reorder at</th></tr>
+        </thead>
+        <tbody>
+        {% for p in products %}
+          <tr>
+            <td>
+              <span class="cell-strong">{{ p['name'] }}</span>
+              <span class="cell-sub">{{ p['category'] }}</span>
+            </td>
+            <td>
+              {% if p['stock'] == 0 %}
+                <span class="badge badge-danger"><span class="dot"></span>Out of stock</span>
+              {% elif p['stock'] <= p['reorder_level'] %}
+                <span class="badge badge-warn"><span class="dot"></span>Reorder</span>
+              {% else %}
+                <span class="badge badge-ok"><span class="dot"></span>Healthy</span>
+              {% endif %}
+            </td>
+            <td>
+              {% set full = (p['reorder_level'] * 3) if p['reorder_level'] else 1 %}
+              <div class="meter {{ 'is-low' if p['stock'] <= p['reorder_level'] }}">
+                <span style="width: {{ (100 if p['stock'] >= full else (p['stock'] / full * 100))|round|int }}%"></span>
+              </div>
+            </td>
+            <td class="right num cell-strong">{{ p['stock'] }}</td>
+            <td class="right num muted">{{ p['reorder_level'] }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon">{{ icon('layers') }}</div>
+      <strong>No products yet</strong>
+      <p>Add a product first, then its stock will appear here.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-pad" style="border-bottom:1px solid var(--line)">
+      <h2 style="font-size:16px">Recent stock changes</h2>
+      <p class="muted small">The last 15 movements: deliveries and sales.</p>
+    </div>
+    {% if history %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>When</th><th>Product</th><th class="right">Change</th><th>Reason</th></tr></thead>
+        <tbody>
+        {% for h in history %}
+          <tr>
+            <td class="num muted nowrap">{{ h['log_date'] }}</td>
+            <td class="cell-strong">{{ h['name'] }}</td>
+            <td class="right">
+              <span class="badge {{ 'badge-ok' if h['change'] > 0 else 'badge-danger' }}">
+                {{ '+' if h['change'] > 0 }}{{ h['change'] }}
+              </span>
+            </td>
+            <td class="muted">{{ h['reason'] }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty">
+      <div class="empty-icon">{{ icon('clock') }}</div>
+      <strong>No stock movement yet</strong>
+      <p>Add stock or make a bill and the history starts here.</p>
+    </div>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

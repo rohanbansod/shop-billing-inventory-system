@@ -1,39 +1,152 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Dashboard{% endblock %}
+{% block eyebrow %}{{ today }} · Shop overview{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block actions %}
+  <a class="btn" href="{{ url_for('billing') }}">{{ icon('plus') }}<span>New bill</span></a>
+{% endblock %}
+
 {% block content %}
-<h1>Dashboard</h1>
-<div class="cards">
-  <div class="card"><div class="label">Today's Sales</div><div class="value">Rs. {{ "%.2f"|format(today_sales) }}</div></div>
-  <div class="card"><div class="label">Bills Today</div><div class="value">{{ today_bills }}</div></div>
-  <div class="card"><div class="label">Total Products</div><div class="value">{{ total_products }}</div></div>
-  <div class="card"><div class="label">Low Stock Items</div><div class="value low">{{ low_stock|length }}</div></div>
+<div class="grid grid-4">
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">Today's sales</span>
+      <span class="stat-icon">{{ icon('wallet') }}</span>
+    </div>
+    <div class="stat-value num">Rs. {{ today_sales|money }}</div>
+    <div class="stat-foot">{{ today_bills }} {{ 'bill' if today_bills == 1 else 'bills' }} made today</div>
+  </div>
+
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">Bills today</span>
+      <span class="stat-icon">{{ icon('receipt') }}</span>
+    </div>
+    <div class="stat-value num">{{ today_bills }}</div>
+    <div class="stat-foot">Average Rs. {{ avg_bill|money }} per bill</div>
+  </div>
+
+  <div class="card stat">
+    <div class="stat-top">
+      <span class="stat-label">Products</span>
+      <span class="stat-icon ok">{{ icon('box') }}</span>
+    </div>
+    <div class="stat-value num">{{ total_products }}</div>
+    <div class="stat-foot">In your catalogue</div>
+  </div>
+
+  <div class="card stat {{ 'is-alert' if low_stock }}">
+    <div class="stat-top">
+      <span class="stat-label">Low stock</span>
+      <span class="stat-icon {{ 'danger' if low_stock else 'ok' }}">{{ icon('alert') }}</span>
+    </div>
+    <div class="stat-value num">{{ low_stock|length }}</div>
+    <div class="stat-foot">{{ 'Needs reordering' if low_stock else 'Everything is stocked' }}</div>
+  </div>
 </div>
 
-<div class="panel">
-  <h3>Low Stock Alerts</h3>
-  {% if low_stock %}
-  <table>
-    <tr><th>Product</th><th>In Stock</th><th>Reorder Level</th></tr>
-    {% for p in low_stock %}
-    <tr><td>{{ p['name'] }}</td><td class="low">{{ p['stock'] }}</td><td>{{ p['reorder_level'] }}</td></tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="ok">All products have enough stock.</p>{% endif %}
-</div>
+<div class="stack" style="margin-top:18px">
+  <div class="card">
+    <div class="card-pad split" style="border-bottom:1px solid var(--line)">
+      <div>
+        <h2 style="font-size:16px">Sales, last 7 days</h2>
+        <p class="muted small">Total billed value per day, GST included.</p>
+      </div>
+      <span class="badge badge-brand">{{ icon('chart') }} Rs. {{ week_total|money }}</span>
+    </div>
+    <div class="card-pad">
+      {% set peak = (week|map(attribute='sales')|max) or 1 %}
+      {% if week_total %}
+      <div class="bars">
+        {% for d in week %}
+        <div class="bar-col">
+          <div class="bar-track">
+            <div class="bar-fill {{ 'is-quiet' if not d.sales }}"
+                 style="height: {{ (d.sales / peak * 100)|round|int if d.sales else 3 }}%"
+                 title="{{ d.label }}: Rs. {{ d.sales|money }}"></div>
+          </div>
+          <span class="bar-label">{{ d.label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty" style="padding:22px">
+        <div class="empty-icon">{{ icon('chart') }}</div>
+        <strong>No sales yet</strong>
+        <p>Make the first bill and this chart starts filling up.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
 
-<div class="panel">
-  <h3>Recent Bills</h3>
-  {% if recent_bills %}
-  <table>
-    <tr><th>Bill No</th><th>Date</th><th>Customer</th><th>Total</th></tr>
-    {% for b in recent_bills %}
-    <tr>
-      <td><a href="{{ url_for('invoice', bill_id=b['id']) }}">#{{ b['id'] }}</a></td>
-      <td>{{ b['bill_date'] }}</td><td>{{ b['customer_name'] }}</td>
-      <td>Rs. {{ "%.2f"|format(b['total']) }}</td>
-    </tr>
-    {% endfor %}
-  </table>
-  {% else %}<p>No bills yet. Go to Billing to make the first one.</p>{% endif %}
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="card-pad split" style="border-bottom:1px solid var(--line)">
+        <div>
+          <h2 style="font-size:16px">Low stock alerts</h2>
+          <p class="muted small">At or below the reorder level.</p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('stock') }}">Open stock</a>
+      </div>
+      {% if low_stock %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Product</th><th class="right">In stock</th><th class="right">Reorder at</th></tr></thead>
+          <tbody>
+          {% for p in low_stock %}
+            <tr>
+              <td class="cell-strong">{{ p['name'] }}
+                <span class="cell-sub">{{ p['category'] }}</span></td>
+              <td class="right"><span class="badge {{ 'badge-danger' if p['stock'] == 0 else 'badge-warn' }}">{{ p['stock'] }}</span></td>
+              <td class="right num muted">{{ p['reorder_level'] }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty">
+        <div class="empty-icon">{{ icon('check') }}</div>
+        <strong>All products are stocked</strong>
+        <p>Nothing is below its reorder level right now.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-pad split" style="border-bottom:1px solid var(--line)">
+        <div>
+          <h2 style="font-size:16px">Recent bills</h2>
+          <p class="muted small">The last five bills made at the counter.</p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('billing') }}">New bill</a>
+      </div>
+      {% if recent_bills %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Bill</th><th>Customer</th><th class="right">Total</th></tr></thead>
+          <tbody>
+          {% for b in recent_bills %}
+            <tr>
+              <td><a class="cell-strong" href="{{ url_for('invoice', bill_id=b['id']) }}">#{{ b['id'] }}</a>
+                <span class="cell-sub">{{ b['bill_date'][:16] }}</span></td>
+              <td>{{ b['customer_name'] }}</td>
+              <td class="right num cell-strong">Rs. {{ b['total']|money }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty">
+        <div class="empty-icon">{{ icon('receipt') }}</div>
+        <strong>No bills yet</strong>
+        <p>Your first bill will show up here.</p>
+        <a class="btn btn-sm" href="{{ url_for('billing') }}">{{ icon('plus') }} Make a bill</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
 </div>
 {% endblock %}

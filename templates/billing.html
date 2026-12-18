@@ -1,76 +1,236 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Billing{% endblock %}
+{% block eyebrow %}Counter{% endblock %}
+{% block heading %}New bill{% endblock %}
+{% block actions %}
+  <a class="btn btn-ghost" href="{{ url_for('products') }}">{{ icon('box') }}<span>Products</span></a>
+{% endblock %}
+
 {% block content %}
-<h1>New Bill</h1>
-<div class="panel">
-  <form method="post">
-    <div class="form-row"><label>Customer Name (optional)</label>
-      <input name="customer_name" placeholder="Walk-in Customer"></div>
+<form method="post" id="bill-form" action="{{ url_for('billing') }}">
+  <div class="pos">
 
-    <table id="bill-table">
-      <tr><th>Product</th><th>Price</th><th>GST %</th><th>Qty</th><th>Amount</th><th></th></tr>
-    </table>
-    <p><button type="button" class="btn grey" onclick="addRow()">+ Add Item</button></p>
+    <!-- left: pick products -->
+    <div class="card">
+      <div class="card-pad" style="border-bottom:1px solid var(--line)">
+        <div class="pos-head">
+          <div>
+            <h2>Pick items</h2>
+            <p class="muted small">Tap a product to add it to the bill.</p>
+          </div>
+          <span class="badge badge-brand">{{ products|length }} in stock</span>
+        </div>
+        <div class="searchbar">
+          <div class="input-wrap">
+            {{ icon('search') }}
+            <input type="search" id="product-search" placeholder="Search products or category" autocomplete="off">
+          </div>
+        </div>
+      </div>
 
-    <h3>Grand Total: Rs. <span id="grand-total">0.00</span></h3>
-    <button class="btn" type="submit">Generate Bill</button>
-  </form>
-</div>
+      <div class="card-pad">
+        {% if products %}
+        <div class="product-grid" id="product-grid">
+          {% for p in products %}
+          <button type="button" class="tile" data-id="{{ p['id'] }}"
+                  data-search="{{ (p['name'] ~ ' ' ~ p['category'])|lower }}"
+                  onclick="addToCart({{ p['id'] }})">
+            <span class="tile-name">{{ p['name'] }}</span>
+            <span class="tile-meta">
+              <span class="tile-price">Rs. {{ p['price']|money }}</span>
+              <span class="tile-stock {{ 'low' if p['stock'] <= p['reorder_level'] }}">{{ p['stock'] }} left</span>
+            </span>
+          </button>
+          {% endfor %}
+        </div>
+        <p class="muted small" id="no-match" style="display:none;padding:18px 2px">No product matches that search.</p>
+        {% else %}
+        <div class="empty">
+          <div class="empty-icon">{{ icon('box') }}</div>
+          <strong>Nothing in stock to bill</strong>
+          <p>Add products, or add stock, before making a bill.</p>
+          <a class="btn btn-sm" href="{{ url_for('products') }}">Open products</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- right: the bill -->
+    <div class="card cart">
+      <div class="cart-head">
+        <h2>Current bill</h2>
+        <span class="badge" id="cart-count">0 items</span>
+      </div>
+
+      <div class="cart-lines" id="cart-lines"></div>
+
+      <div class="cart-foot">
+        <div class="field" style="margin-bottom:12px">
+          <label for="customer_name">Customer name</label>
+          <input id="customer_name" name="customer_name" placeholder="Walk-in Customer" autocomplete="off">
+        </div>
+
+        <div class="totals">
+          <div class="total-row"><span>Subtotal</span><span id="t-sub">Rs. 0.00</span></div>
+          <div class="total-row"><span>GST</span><span id="t-gst">Rs. 0.00</span></div>
+          <div class="total-row grand"><span>Total</span><span id="t-total">Rs. 0.00</span></div>
+        </div>
+
+        <button class="btn btn-lg btn-block" type="submit" id="bill-submit" disabled>
+          {{ icon('receipt') }} Generate bill
+        </button>
+        <button class="btn btn-ghost btn-block btn-sm" type="button" id="bill-clear"
+                style="margin-top:8px" onclick="clearCart()">Clear bill</button>
+      </div>
+    </div>
+  </div>
+</form>
 
 <script>
-  // The list of products sent from Python (name, price, gst, stock)
-  var products = [
-    {% for p in products %}
-    {id: {{ p['id'] }}, name: "{{ p['name'] }}", price: {{ p['price'] }}, gst: {{ p['gst_percent'] }}, stock: {{ p['stock'] }}},
+  // Products sent from Python: id, name, price (before GST), gst %, stock left.
+  var PRODUCTS = [
+    {% for p in products %}{ id: {{ p['id'] }}, name: {{ p['name']|tojson }}, price: {{ p['price'] }}, gst: {{ p['gst_percent'] }}, stock: {{ p['stock'] }} }{% if not loop.last %},{% endif %}
     {% endfor %}
   ];
 
-  // Add one new row to the bill table
-  function addRow() {
-    var table = document.getElementById("bill-table");
-    var row = table.insertRow(-1);
-    var options = '<option value="">-- choose --</option>';
-    for (var i = 0; i < products.length; i++) {
-      options += '<option value="' + products[i].id + '">' + products[i].name +
-                 ' (stock ' + products[i].stock + ')</option>';
+  var cart = [];   // [{ id: 3, qty: 2 }, ...]  - the bill lines, kept in memory
+
+  function productById(id) {
+    for (var i = 0; i < PRODUCTS.length; i++) {
+      if (PRODUCTS[i].id === id) { return PRODUCTS[i]; }
     }
-    row.innerHTML =
-      '<td><select name="product_id" onchange="updateTotals()">' + options + '</select></td>' +
-      '<td class="price">-</td><td class="gst">-</td>' +
-      '<td><input name="quantity" type="number" min="1" value="1" style="width:70px" oninput="updateTotals()"></td>' +
-      '<td class="amount">0.00</td>' +
-      '<td><button type="button" class="btn small red" onclick="removeRow(this)">X</button></td>';
+    return null;
   }
 
-  function removeRow(button) {
-    var row = button.parentNode.parentNode;
-    row.parentNode.removeChild(row);
-    updateTotals();
+  function addToCart(id) {
+    var p = productById(id);
+    if (!p) { return; }
+    var line = null;
+    for (var i = 0; i < cart.length; i++) { if (cart[i].id === id) { line = cart[i]; } }
+    if (line) {
+      if (line.qty < p.stock) { line.qty += 1; }
+    } else {
+      cart.push({ id: id, qty: 1 });
+    }
+    render();
   }
 
-  // Recalculate every row and the grand total (the server checks everything again on save)
-  function updateTotals() {
-    var table = document.getElementById("bill-table");
-    var grand = 0;
-    for (var r = 1; r < table.rows.length; r++) {
-      var row = table.rows[r];
-      var id = row.querySelector("select").value;
-      var qty = parseInt(row.querySelector("input").value) || 0;
-      var product = null;
-      for (var i = 0; i < products.length; i++) {
-        if (String(products[i].id) === id) { product = products[i]; }
-      }
-      if (product) {
-        var amount = product.price * qty * (1 + product.gst / 100);
-        row.querySelector(".price").innerText = product.price.toFixed(2);
-        row.querySelector(".gst").innerText = product.gst + "%";
-        row.querySelector(".amount").innerText = amount.toFixed(2);
-        grand += amount;
+  function changeQty(id, delta) {
+    var p = productById(id);
+    for (var i = 0; i < cart.length; i++) {
+      if (cart[i].id === id) {
+        var next = cart[i].qty + delta;
+        if (next <= 0) { cart.splice(i, 1); }
+        else { cart[i].qty = Math.min(next, p.stock); }
+        break;
       }
     }
-    document.getElementById("grand-total").innerText = grand.toFixed(2);
+    render();
   }
 
-  addRow();   // start with one empty row
+  function setQty(id, value) {
+    var p = productById(id);
+    var qty = parseInt(value, 10);
+    if (isNaN(qty) || qty <= 0) { qty = 1; }
+    for (var i = 0; i < cart.length; i++) {
+      if (cart[i].id === id) { cart[i].qty = Math.min(qty, p.stock); }
+    }
+    render();
+  }
+
+  function removeLine(id) {
+    cart = cart.filter(function (line) { return line.id !== id; });
+    render();
+  }
+
+  function clearCart() {
+    cart = [];
+    render();
+  }
+
+  function rupees(value) {
+    return "Rs. " + value.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  function render() {
+    var box = document.getElementById("cart-lines");
+    var count = 0;
+    var subtotal = 0;
+    var gstTotal = 0;
+
+    if (cart.length === 0) {
+      box.innerHTML =
+        '<div class="cart-empty">' +
+          '<div>{{ icon("cart")|replace("\n", "")|safe }}</div>' +
+          'No items yet. Tap a product on the left to start the bill.' +
+        '</div>';
+    } else {
+      var html = "";
+      for (var i = 0; i < cart.length; i++) {
+        var line = cart[i];
+        var p = productById(line.id);
+        var lineNet = p.price * line.qty;
+        var lineGst = lineNet * p.gst / 100;
+        subtotal += lineNet;
+        gstTotal += lineGst;
+        count += line.qty;
+
+        var warning = "";
+        if (line.qty >= p.stock) {
+          warning = ' <span class="badge badge-warn">all ' + p.stock + ' in stock</span>';
+        }
+
+        html +=
+          '<div class="cart-line">' +
+            '<div>' +
+              '<div class="cart-line-name">' + escapeHtml(p.name) + warning + '</div>' +
+              '<div class="cart-line-sub">Rs. ' + p.price.toFixed(2) + ' + ' + p.gst + '% GST</div>' +
+            '</div>' +
+            '<div class="cart-line-amount">' + rupees(lineNet + lineGst) + '</div>' +
+            '<div class="cart-line-controls">' +
+              '<span class="stepper">' +
+                '<button type="button" onclick="changeQty(' + p.id + ', -1)" aria-label="Less">&minus;</button>' +
+                '<input type="number" min="1" max="' + p.stock + '" value="' + line.qty + '" ' +
+                       'onchange="setQty(' + p.id + ', this.value)" aria-label="Quantity">' +
+                '<button type="button" onclick="changeQty(' + p.id + ', 1)" aria-label="More">+</button>' +
+              '</span>' +
+              '<button type="button" class="link-danger" onclick="removeLine(' + p.id + ')">Remove</button>' +
+              '<input type="hidden" name="product_id" value="' + p.id + '">' +
+              '<input type="hidden" name="quantity" value="' + line.qty + '">' +
+            '</div>' +
+          '</div>';
+      }
+      box.innerHTML = html;
+    }
+
+    document.getElementById("cart-count").textContent = count + (count === 1 ? " item" : " items");
+    document.getElementById("t-sub").textContent = rupees(subtotal);
+    document.getElementById("t-gst").textContent = rupees(gstTotal);
+    document.getElementById("t-total").textContent = rupees(subtotal + gstTotal);
+    document.getElementById("bill-submit").disabled = cart.length === 0;
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // Search filters the product tiles without reloading the page.
+  document.getElementById("product-search").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    var tiles = document.querySelectorAll("#product-grid .tile");
+    var shown = 0;
+    for (var i = 0; i < tiles.length; i++) {
+      var hit = !q || tiles[i].getAttribute("data-search").indexOf(q) !== -1;
+      tiles[i].style.display = hit ? "" : "none";
+      if (hit) { shown += 1; }
+    }
+    var none = document.getElementById("no-match");
+    if (none) { none.style.display = shown ? "none" : ""; }
+  });
+
+  render();
 </script>
 {% endblock %}

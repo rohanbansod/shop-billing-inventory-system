@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Staff{% endblock %}
+{% block eyebrow %}Owner only{% endblock %}
+{% block heading %}Staff accounts{% endblock %}
+{% block actions %}
+  <a class="btn btn-ghost" href="{{ url_for('dashboard') }}">{{ icon('grid') }}<span>Dashboard</span></a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-2" style="align-items:start">
+  <div class="card">
+    <div class="card-pad" style="border-bottom:1px solid var(--line)">
+      <h2 style="font-size:16px">People in {{ shop_name }}</h2>
+      <p class="muted small">Only these accounts can open this shop. Nobody else can see it.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Username</th><th>Role</th><th class="right">Actions</th></tr></thead>
+        <tbody>
+        {% for person in people %}
+          <tr>
+            <td class="cell-strong">{{ person['full_name'] }}</td>
+            <td class="muted">{{ person['username'] }}</td>
+            <td>
+              <span class="badge {{ 'badge-brand' if person['role'] == 'owner' else '' }}">{{ person['role'] }}</span>
+            </td>
+            <td class="right">
+              {% if person['role'] == 'biller' %}
+              <form method="post" action="{{ url_for('remove_staff', user_id=person['id']) }}"
+                    onsubmit="return confirm('Remove {{ person['full_name']|e }} from this shop?');">
+                <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash') }} Remove</button>
+              </form>
+              {% else %}
+              <span class="muted small">Owner</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-pad" style="border-bottom:1px solid var(--line)">
+      <h2 style="font-size:16px">Add a biller</h2>
+      <p class="muted small">A biller can make bills and see products and stock, but cannot change prices or see reports.</p>
+    </div>
+    <form method="post" action="{{ url_for('add_staff') }}" class="card-pad">
+      <div class="field">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" value="{{ form.full_name or '' }}"
+               class="{{ 'is-invalid' if errors.full_name }}" placeholder="e.g. Sunita Kale" required>
+        {% if errors.full_name %}<p class="field-error">{{ errors.full_name }}</p>{% endif %}
+      </div>
+      <div class="field">
+        <label for="new_username">Username</label>
+        <input id="new_username" name="username" value="{{ form.username or '' }}"
+               class="{{ 'is-invalid' if errors.username }}" placeholder="e.g. counter1" required>
+        {% if errors.username %}<p class="field-error">{{ errors.username }}</p>
+        {% else %}<p class="field-hint">3 to 20 characters: letters, numbers, dot or underscore.</p>{% endif %}
+      </div>
+      <div class="field">
+        <label for="new_password">Password</label>
+        <input id="new_password" name="password" type="password" class="{{ 'is-invalid' if errors.password }}"
+               placeholder="At least 6 characters" required>
+        {% if errors.password %}<p class="field-error">{{ errors.password }}</p>
+        {% else %}<p class="field-hint">Share it with them; they can change it later.</p>{% endif %}
+      </div>
+      <div class="form-actions">
+        <button class="btn" type="submit">{{ icon('user-plus') }} Add biller</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

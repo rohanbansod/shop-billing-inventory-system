@@ -1,25 +1,74 @@
+{# login.html - the sign in page (also the home page). #}
+{% from "_icons.html" import icon %}
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>RetailEdge - Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · RetailEdge</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <div class="login-box">
-    <h1>RetailEdge</h1>
-    <p style="text-align:center;color:#777">Shop Billing and Inventory System</p>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for category, message in messages %}
-        <div class="msg {{ category }}">{{ message }}</div>
-      {% endfor %}
-    {% endwith %}
-    <form method="post">
-      <input name="username" placeholder="Username" required>
-      <input name="password" type="password" placeholder="Password" required>
-      <button class="btn" type="submit">Login</button>
-    </form>
-    <div class="hint">Demo: owner / owner123 &nbsp;|&nbsp; biller / biller123</div>
-  </div>
+<div class="auth">
+  <aside class="auth-aside">
+    <a class="brand" href="{{ url_for('login') }}">
+      <span class="brand-mark">{{ icon('bag') }}</span>
+      <span class="brand-text">
+        <strong>RetailEdge</strong>
+        <small>Billing &amp; Inventory</small>
+      </span>
+    </a>
+
+    <div class="auth-copy">
+      <h2>One counter. Every bill, every item, every day.</h2>
+      <p>Bill customers, keep stock correct and see what sold, all from one screen.</p>
+      <ul class="auth-points">
+        <li><span class="tick">{{ icon('check') }}</span><span>GST bills printed in seconds</span></li>
+        <li><span class="tick">{{ icon('check') }}</span><span>Stock goes down as you bill, with low-stock alerts</span></li>
+        <li><span class="tick">{{ icon('check') }}</span><span>Daily and product-wise sales reports</span></li>
+      </ul>
+    </div>
+
+    <p class="auth-foot">MCA Semester 1 mini project · Rohan Bansod</p>
+  </aside>
+
+  <main class="auth-main">
+    <div class="auth-card">
+      <h1>Welcome back</h1>
+      <p class="lede">Sign in to open your shop dashboard.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">
+            {{ icon('check') if category == 'success' else icon('alert') }}
+            <span>{{ message }}</span>
+          </div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('login') }}" autocomplete="on">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" value="{{ username or '' }}" autocomplete="username"
+                 placeholder="e.g. owner" required autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password"
+                 placeholder="Your password" required>
+        </div>
+        <button class="btn btn-lg btn-block" type="submit">Sign in {{ icon('arrow-right') }}</button>
+      </form>
+
+      <p class="auth-switch">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+
+      <div class="demo-box">
+        <b>Demo accounts for the college presentation</b><br>
+        Owner: <code>owner</code> / <code>owner123</code><br>
+        Biller: <code>biller</code> / <code>biller123</code>
+      </div>
+    </div>
+  </main>
+</div>
 </body>
 </html>

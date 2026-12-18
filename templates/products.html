@@ -1,36 +1,93 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Products{% endblock %}
+{% block eyebrow %}Catalogue{% endblock %}
+{% block heading %}Products{% endblock %}
+{% block actions %}
+  {% if session['role'] == 'owner' %}
+  <a class="btn" href="{{ url_for('add_product') }}">{{ icon('plus') }}<span>Add product</span></a>
+  {% endif %}
+{% endblock %}
+
 {% block content %}
-<h1>Products</h1>
-<div class="panel">
-  <form method="get" style="margin-bottom:15px">
-    <input name="q" placeholder="Search by name or category" value="{{ search }}">
-    <button class="btn" type="submit">Search</button>
-    {% if session['role'] == 'owner' %}
-    <a class="btn grey" href="{{ url_for('add_product') }}">+ Add Product</a>
-    {% endif %}
-  </form>
-  <table>
-    <tr><th>ID</th><th>Name</th><th>Category</th><th>Price</th><th>GST %</th><th>Stock</th>
-        {% if session['role'] == 'owner' %}<th>Actions</th>{% endif %}</tr>
-    {% for p in products %}
-    <tr>
-      <td>{{ p['id'] }}</td><td>{{ p['name'] }}</td><td>{{ p['category'] }}</td>
-      <td>Rs. {{ "%.2f"|format(p['price']) }}</td><td>{{ p['gst_percent'] }}%</td>
-      <td class="{{ 'low' if p['stock'] <= p['reorder_level'] else '' }}">{{ p['stock'] }}</td>
-      {% if session['role'] == 'owner' %}
-      <td>
-        <a class="btn small" href="{{ url_for('edit_product', product_id=p['id']) }}">Edit</a>
-        <form method="post" action="{{ url_for('delete_product', product_id=p['id']) }}" style="display:inline"
-              onsubmit="return confirm('Delete this product?');">
-          <button class="btn small red" type="submit">Delete</button>
-        </form>
-      </td>
+<div class="card">
+  <div class="card-pad" style="border-bottom:1px solid var(--line)">
+    <form method="get" class="searchbar" role="search">
+      <div class="input-wrap">
+        {{ icon('search') }}
+        <input type="search" name="q" value="{{ search }}" placeholder="Search by product name or category">
+      </div>
+      <button class="btn btn-ghost" type="submit">Search</button>
+      {% if search %}
+      <a class="btn btn-ghost" href="{{ url_for('products') }}">Clear</a>
       {% endif %}
-    </tr>
+      <span class="muted small nowrap">{{ products|length }} {{ 'product' if products|length == 1 else 'products' }}</span>
+    </form>
+  </div>
+
+  {% if products %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Category</th>
+          <th class="right">Price</th>
+          <th class="right">GST</th>
+          <th class="right">In stock</th>
+          {% if session['role'] == 'owner' %}<th class="right">Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in products %}
+        <tr>
+          <td>
+            <span class="cell-strong">{{ p['name'] }}</span>
+            <span class="cell-sub">#{{ p['id'] }}</span>
+          </td>
+          <td><span class="badge">{{ p['category'] }}</span></td>
+          <td class="right num">Rs. {{ p['price']|money }}</td>
+          <td class="right num muted">{{ p['gst_percent'] }}%</td>
+          <td class="right">
+            {% if p['stock'] == 0 %}
+              <span class="badge badge-danger"><span class="dot"></span>Out of stock</span>
+            {% elif p['stock'] <= p['reorder_level'] %}
+              <span class="badge badge-warn"><span class="dot"></span>{{ p['stock'] }} left</span>
+            {% else %}
+              <span class="num">{{ p['stock'] }}</span>
+            {% endif %}
+          </td>
+          {% if session['role'] == 'owner' %}
+          <td>
+            <div class="row-actions">
+              <a class="btn btn-ghost btn-sm" href="{{ url_for('edit_product', product_id=p['id']) }}">{{ icon('edit') }} Edit</a>
+              <form method="post" action="{{ url_for('delete_product', product_id=p['id']) }}"
+                    onsubmit="return confirm('Delete {{ p['name']|e }}? This cannot be undone.');">
+                <button class="btn btn-danger btn-sm" type="submit">{{ icon('trash') }} Delete</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon">{{ icon('box') }}</div>
+    {% if search %}
+      <strong>No product matches "{{ search }}"</strong>
+      <p>Try a shorter word, or clear the search to see the whole catalogue.</p>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('products') }}">Clear search</a>
     {% else %}
-    <tr><td colspan="7">No products found.</td></tr>
-    {% endfor %}
-  </table>
+      <strong>No products yet</strong>
+      <p>Add your first product and it will be ready to bill.</p>
+      {% if session['role'] == 'owner' %}
+      <a class="btn btn-sm" href="{{ url_for('add_product') }}">{{ icon('plus') }} Add product</a>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

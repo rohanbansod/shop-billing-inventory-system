@@ -1,27 +1,84 @@
 {% extends "base.html" %}
-{% block title %}Invoice{% endblock %}
+{% from "_icons.html" import icon %}
+{% block title %}Invoice #{{ bill['id'] }}{% endblock %}
+{% block eyebrow %}Bill saved{% endblock %}
+{% block heading %}Invoice #{{ bill['id'] }}{% endblock %}
+{% block actions %}
+  <a class="btn btn-ghost" href="{{ url_for('billing') }}">{{ icon('plus') }}<span>New bill</span></a>
+  <button class="btn" onclick="window.print()">{{ icon('print') }}<span>Print / Save PDF</span></button>
+{% endblock %}
+
 {% block content %}
-<div class="invoice">
-  <h1>RetailEdge - Tax Invoice</h1>
-  <p><b>Bill No:</b> #{{ bill['id'] }} &nbsp;&nbsp; <b>Date:</b> {{ bill['bill_date'] }}<br>
-     <b>Customer:</b> {{ bill['customer_name'] }}<br>
-     <b>Billed by:</b> {{ bill['created_by'] }}</p>
-  <table>
-    <tr><th>Item</th><th class="right">Qty</th><th class="right">Price</th>
-        <th class="right">GST %</th><th class="right">Amount</th></tr>
-    {% for i in items %}
-    <tr><td>{{ i['product_name'] }}</td><td class="right">{{ i['quantity'] }}</td>
-        <td class="right">{{ "%.2f"|format(i['price']) }}</td>
-        <td class="right">{{ i['gst_percent'] }}%</td>
-        <td class="right">{{ "%.2f"|format(i['amount']) }}</td></tr>
-    {% endfor %}
-  </table>
-  <p class="right">Subtotal: Rs. {{ "%.2f"|format(bill['subtotal']) }}<br>
-     GST: Rs. {{ "%.2f"|format(bill['gst_total']) }}<br>
-     <b style="font-size:18px">Total: Rs. {{ "%.2f"|format(bill['total']) }}</b></p>
-  <p class="no-print">
-    <button class="btn" onclick="window.print()">Print / Save as PDF</button>
-    <a class="btn grey" href="{{ url_for('billing') }}">New Bill</a>
-  </p>
+<div class="invoice-sheet">
+  <div class="invoice-head">
+    <div class="invoice-brand">
+      <span class="brand-mark">{{ icon('bag') }}</span>
+      <div>
+        <strong>RetailEdge</strong>
+        <small>Shop Billing and Inventory System</small>
+      </div>
+    </div>
+    <div class="invoice-tag">
+      <span class="badge badge-ok"><span class="dot"></span>Paid</span>
+      <h2>Tax Invoice</h2>
+      <p>Bill #{{ bill['id'] }}</p>
+    </div>
+  </div>
+
+  <div class="invoice-meta">
+    <div>
+      <span>Billed to</span>
+      <strong>{{ bill['customer_name'] }}</strong>
+    </div>
+    <div>
+      <span>Date and time</span>
+      <strong class="num">{{ bill['bill_date'] }}</strong>
+    </div>
+    <div>
+      <span>Billed by</span>
+      <strong>{{ bill['created_by'] }}</strong>
+    </div>
+  </div>
+
+  <div class="invoice-body">
+    <table>
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th class="right">Qty</th>
+          <th class="right">Price</th>
+          <th class="right">GST</th>
+          <th class="right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in items %}
+        <tr>
+          <td class="cell-strong">{{ i['product_name'] }}</td>
+          <td class="right num">{{ i['quantity'] }}</td>
+          <td class="right num">Rs. {{ i['price']|money }}</td>
+          <td class="right num muted">{{ i['gst_percent'] }}%</td>
+          <td class="right num cell-strong">Rs. {{ i['amount']|money }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="invoice-total">
+    <div class="invoice-total-inner">
+      <div class="total-row"><span>Subtotal</span><span>Rs. {{ bill['subtotal']|money }}</span></div>
+      <div class="total-row"><span>GST</span><span>Rs. {{ bill['gst_total']|money }}</span></div>
+      <div class="total-row grand"><span>Total</span><span>Rs. {{ bill['total']|money }}</span></div>
+    </div>
+  </div>
+
+  <p class="invoice-note">Thank you for shopping with us. Goods once sold are not taken back without the bill.</p>
+</div>
+
+<div class="invoice-actions no-print">
+  <button class="btn" onclick="window.print()">{{ icon('print') }} Print / Save as PDF</button>
+  <a class="btn btn-ghost" href="{{ url_for('billing') }}">{{ icon('arrow-left') }} Back to billing</a>
+  <a class="btn btn-ghost" href="{{ url_for('dashboard') }}">Dashboard</a>
 </div>
 {% endblock %}
